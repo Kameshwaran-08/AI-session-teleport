@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SESSION TELEPORT — Bento</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<style>
+:root {
+  --bg:     #eef1fa;
+  --glass:  rgba(255,255,255,0.72);
+  --glass2: rgba(255,255,255,0.45);
+  --border: rgba(120,130,200,0.18);
+  --bord2:  rgba(255,255,255,0.85);
+  --blue:   #2455f5;
+  --violet: #7c3aed;
+  --cyan:   #06b6d4;
+  --green:  #10b981;
+  --amber:  #f59e0b;
+  --red:    #ef4444;
+  --ink:    #0d1526;
+  --ink2:   #2e3a55;
+  --ink3:   #64748b;
+  --ink4:   #a0aec0;
+  --sh1:    0 4px 24px rgba(36,85,245,0.10), inset 0 1px 0 rgba(255,255,255,0.9);
+  --sh2:    0 16px 56px rgba(36,85,245,0.16), inset 0 1px 0 rgba(255,255,255,0.9);
+  --r:      20px;
+  --mono:   'JetBrains Mono', monospace;
+  --disp:   'Outfit', sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--disp);
+  background:var(--bg);
+  color:var(--ink);
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:default;
+}
+
+/* ── BG ORBS ── */
+.scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(72px);opacity:.45;animation:drift linear infinite}
+.o1{width:480px;height:480px;background:radial-gradient(circle,rgba(36,85,245,.30),transparent 70%);top:-10%;left:-8%;animation-duration:28s}
+.o2{width:360px;height:360px;background:radial-gradient(circle,rgba(124,58,237,.25),transparent 70%);bottom:-8%;right:-4%;animation-duration:34s;animation-delay:-12s}
+.o3{width:280px;height:280px;background:radial-gradient(circle,rgba(6,182,212,.22),transparent 70%);top:45%;left:55%;animation-duration:22s;animation-delay:-6s}
+.o4{width:220px;height:220px;background:radial-gradient(circle,rgba(245,158,11,.18),transparent 70%);top:15%;right:20%;animation-duration:38s;animation-delay:-18s}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}25%{transform:translate(28px,-38px) scale(1.04)}50%{transform:translate(-18px,26px) scale(.96)}75%{transform:translate(36px,18px) scale(1.02)}100%{transform:translate(0,0) scale(1)}}
+
+.grid-bg{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(36,85,245,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(36,85,245,.035) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse 85% 85% at 50% 50%,black 40%,transparent 100%);
+}
+#pc{position:absolute;inset:0;opacity:.5}
+
+/* ── CURSOR ── */
+.cdot{position:fixed;width:7px;height:7px;background:var(--blue);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%)}
+.cring{position:fixed;width:30px;height:30px;border:1.5px solid rgba(36,85,245,.35);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:all .14s ease}
+
+/* ── NAV ── */
+nav{
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(24px) saturate(180%);
+  background:rgba(238,241,250,.78);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(0,0,0,.04);
+}
+.nav-in{
+  max-width:1480px;margin:0 auto;padding:0 36px;
+  height:60px;display:flex;align-items:center;justify-content:space-between;
+}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-logo{
+  width:34px;height:34px;border-radius:9px;
+  background:linear-gradient(135deg,var(--blue),var(--violet));
+  display:flex;align-items:center;justify-content:center;font-size:.9rem;
+  box-shadow:0 4px 12px rgba(36,85,245,.3);
+}
+.brand-name{font-size:1rem;font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(135deg,var(--blue),var(--violet));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.brand-tag{font-family:var(--mono);font-size:.55rem;letter-spacing:.12em;color:var(--ink4);
+  background:rgba(255,255,255,.7);border:1px solid var(--border);border-radius:100px;padding:2px 8px}
+
+.nav-r{display:flex;align-items:center;gap:12px}
+.nav-chip{display:flex;align-items:center;gap:6px;padding:5px 13px;border-radius:100px;
+  font-size:.7rem;font-weight:500;background:rgba(255,255,255,.7);border:1px solid var(--border);color:var(--ink3)}
+.sc{display:flex;align-items:center;gap:6px;padding:5px 14px;border-radius:100px;
+  font-size:.7rem;font-weight:600;transition:all .3s;
+  background:rgba(16,185,129,.09);border:1.5px solid rgba(16,185,129,.22);color:var(--green)}
+.sc.proc{background:rgba(36,85,245,.08);border-color:rgba(36,85,245,.22);color:var(--blue)}
+.sc.err{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.22);color:var(--red)}
+.sl{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor}
+.sc:not(.proc):not(.err) .sl{animation:blink 2s ease-in-out infinite}
+.sc.proc .sl{animation:blink .5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ══════════════════════════════════════
+   BENTO GRID  — THE LAYOUT
+   Top: full-width input bar
+   Below: 4-column asymmetric mosaic
+══════════════════════════════════════ */
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+.bento-wrap{
+  flex:1;
+  max-width:1480px;margin:0 auto;width:100%;
+  padding:28px 36px 48px;
+  display:grid;
+  /* 4 columns, rows auto */
+  grid-template-columns: 2.2fr 1fr 1fr 1.4fr;
+  grid-template-rows: auto auto auto;
+  gap:16px;
+}
+
+/* Cell placements */
+.cell-input    { grid-column:3/5; grid-row:1/2; }  /* input — spans cols 3-4 */
+.cell-hero     { grid-column:1/3; grid-row:1/2; }  /* hero text — spans cols 1-2 */
+.cell-score    { grid-column:1/2; grid-row:2/3; }  /* big score */
+.cell-goal     { grid-column:2/3; grid-row:2/3; }  /* goal */
+.cell-packet   { grid-column:3/5; grid-row:2/4; }  /* packet — tall, spans 2 rows */
+.cell-stage    { grid-column:1/2; grid-row:3/4; }  /* stage */
+.cell-const    { grid-column:2/3; grid-row:3/4; }  /* constraints */
+
+/* ── GLASS CARD BASE ── */
+.gc{
+  background:var(--glass);
+  backdrop-filter:blur(32px) saturate(180%);
+  -webkit-backdrop-filter:blur(32px) saturate(180%);
+  border:1px solid var(--bord2);
+  border-radius:var(--r);
+  box-shadow:var(--sh1);
+  overflow:hidden;
+  position:relative;
+  transition:box-shadow .25s, transform .25s;
+  animation:fadeUp .6s ease both;
+}
+.gc::before{
+  content:'';position:absolute;inset:0;border-radius:var(--r);
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,transparent 55%);
+  pointer-events:none;
+}
+.gc:hover{box-shadow:var(--sh2)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.gc:nth-child(1){animation-delay:.05s}.gc:nth-child(2){animation-delay:.1s}
+.gc:nth-child(3){animation-delay:.12s}.gc:nth-child(4){animation-delay:.16s}
+.gc:nth-child(5){animation-delay:.18s}.gc:nth-child(6){animation-delay:.20s}
+.gc:nth-child(7){animation-delay:.22s}
+
+/* ── CARD HEADER ── */
+.ch{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px 14px;border-bottom:1px solid rgba(120,130,200,.09);
+}
+.ch-left{display:flex;align-items:center;gap:10px}
+.cicon{
+  width:30px;height:30px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0;
+}
+.cicon.b{background:rgba(36,85,245,.1);color:var(--blue)}
+.cicon.v{background:rgba(124,58,237,.1);color:var(--violet)}
+.cicon.c{background:rgba(6,182,212,.1);color:var(--cyan)}
+.cicon.g{background:rgba(16,185,129,.1);color:var(--green)}
+.cicon.a{background:rgba(245,158,11,.1);color:var(--amber)}
+.ct{font-size:.82rem;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.cs{font-size:.62rem;color:var(--ink4);font-weight:400;margin-top:1px}
+
+/* ── INPUT CELL ── */
+.cell-input{display:flex;flex-direction:column}
+.ta-wrap{position:relative;flex:1;display:flex}
+.ln-col{
+  width:40px;flex-shrink:0;background:rgba(99,102,241,.03);
+  border-right:1px solid rgba(99,102,241,.06);
+  padding:16px 0;display:flex;flex-direction:column;align-items:center;
+  overflow:hidden;pointer-events:none;
+}
+.ln{font-family:var(--mono);font-size:.6rem;color:var(--ink4);opacity:.5;line-height:1.72rem}
+textarea{
+  flex:1;padding:16px 18px;
+  font-family:var(--mono);font-size:.8rem;line-height:1.72;color:var(--ink);
+  background:transparent;border:none;outline:none;resize:none;
+  min-height:220px;caret-color:var(--blue);
+}
+textarea::placeholder{color:var(--ink4);font-style:italic}
+.input-foot{
+  padding:12px 20px;border-top:1px solid rgba(99,102,241,.08);
+  display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.35);
+}
+.char-tag{font-family:var(--mono);font-size:.6rem;color:var(--ink4);
+  background:rgba(255,255,255,.8);border:1px solid var(--border);border-radius:100px;padding:2px 8px}
+.char-tag.on{color:var(--blue);background:rgba(36,85,245,.07);border-color:rgba(36,85,245,.2)}
+.shortcut{font-family:var(--mono);font-size:.6rem;color:var(--ink4);
+  background:rgba(255,255,255,.8);border:1px solid var(--border);border-radius:6px;padding:2px 6px}
+.spacer{flex:1}
+
+/* ── TELEPORT BTN ── */
+.tbtn{
+  display:flex;align-items:center;gap:8px;padding:11px 24px;
+  background:linear-gradient(135deg,var(--blue),var(--violet));
+  color:#fff;border:none;border-radius:12px;
+  font-family:var(--disp);font-size:.82rem;font-weight:700;letter-spacing:-.01em;
+  cursor:pointer;overflow:hidden;position:relative;
+  box-shadow:0 6px 20px rgba(36,85,245,.32),inset 0 1px 0 rgba(255,255,255,.2);
+  transition:all .22s cubic-bezier(.4,0,.2,1);white-space:nowrap;
+}
+.tbtn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18),transparent);opacity:0;transition:opacity .2s}
+.tbtn:hover::before{opacity:1}
+.tbtn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(36,85,245,.38),inset 0 1px 0 rgba(255,255,255,.25)}
+.tbtn:active{transform:translateY(0)}
+.tbtn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:0 4px 10px rgba(36,85,245,.15)}
+.bspin{width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── HERO CELL ── */
+.cell-hero{
+  display:flex;flex-direction:column;justify-content:center;
+  padding:32px 32px;
+  background:linear-gradient(135deg,rgba(36,85,245,.07) 0%,rgba(124,58,237,.05) 60%,rgba(6,182,212,.05) 100%);
+}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:7px;
+  font-family:var(--mono);font-size:.6rem;font-weight:500;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--blue);background:rgba(36,85,245,.09);border:1px solid rgba(36,85,245,.18);
+  border-radius:100px;padding:5px 13px;margin-bottom:20px;width:fit-content;
+}
+.htd{width:5px;height:5px;border-radius:50%;background:var(--blue);animation:blink 1.5s ease-in-out infinite}
+.hero-h{font-size:clamp(1.6rem,3vw,2.8rem);font-weight:900;letter-spacing:-.04em;line-height:1.05;margin-bottom:14px}
+.hero-h .g{
+  background:linear-gradient(135deg,var(--blue) 0%,var(--violet) 50%,var(--cyan) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-p{font-size:.82rem;color:var(--ink3);line-height:1.6;font-weight:400;max-width:340px;margin-bottom:24px}
+.hero-stats{display:flex;gap:24px;flex-wrap:wrap}
+.hs{display:flex;flex-direction:column;gap:2px}
+.hs-n{font-size:1.4rem;font-weight:900;letter-spacing:-.03em;
+  background:linear-gradient(135deg,var(--blue),var(--violet));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hs-l{font-size:.62rem;color:var(--ink4);font-weight:500;letter-spacing:.04em}
+
+/* ── SCORE CELL ── */
+.cell-score{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:28px 20px;text-align:center;
+  background:linear-gradient(160deg,rgba(36,85,245,.06),rgba(124,58,237,.04));
+}
+.score-lbl{font-family:var(--mono);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink4);margin-bottom:8px}
+.score-big{
+  font-size:4.5rem;font-weight:900;letter-spacing:-.05em;line-height:1;
+  background:linear-gradient(135deg,var(--blue),var(--violet));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  transition:all .4s;
+}
+.score-big.e{background:none;-webkit-text-fill-color:var(--ink4)}
+.arc-wrap{margin:10px 0 6px}
+.score-status{
+  font-size:.68rem;font-weight:600;padding:4px 12px;border-radius:100px;
+  background:rgba(36,85,245,.08);color:var(--blue);border:1px solid rgba(36,85,245,.15);
+  transition:all .3s;
+}
+
+/* ── METRIC CELLS (goal, stage, constraints) ── */
+.metric-cell{display:flex;flex-direction:column}
+.mc-body{
+  flex:1;padding:20px;
+  display:flex;flex-direction:column;justify-content:center;
+}
+.mc-val{
+  font-family:var(--mono);font-size:.8rem;line-height:1.55;
+  color:var(--ink);font-weight:400;margin-top:6px;
+  transition:all .3s;word-break:break-word;
+}
+.mc-val.e{color:var(--ink4);font-style:italic;font-weight:300}
+.mc-val.upd{animation:popIn .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.92) translateY(3px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+/* ── PACKET CELL ── */
+.cell-packet{display:flex;flex-direction:column}
+.pkt-toolbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 18px;border-bottom:1px solid rgba(99,102,241,.08);
+  background:rgba(255,255,255,.25);
+}
+.pkt-info{font-family:var(--mono);font-size:.6rem;color:var(--ink4)}
+.copy-pill{
+  display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:100px;
+  font-size:.7rem;font-weight:600;color:var(--green);cursor:pointer;
+  background:rgba(16,185,129,.08);border:1.5px solid rgba(16,185,129,.2);
+  font-family:var(--disp);transition:all .2s;
+}
+.copy-pill:hover{background:rgba(16,185,129,.14);transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,185,129,.15)}
+.copy-pill.copied{background:rgba(16,185,129,.15)}
+.pkt-body{flex:1;overflow-y:auto;padding:18px}
+.pkt-body::-webkit-scrollbar{width:3px}
+.pkt-body::-webkit-scrollbar-thumb{background:rgba(99,102,241,.2);border-radius:2px}
+.pkt-empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:300px;gap:12px;color:var(--ink4);
+}
+.pe-orb{
+  width:52px;height:52px;border-radius:50%;
+  background:radial-gradient(circle,rgba(99,102,241,.07),transparent);
+  border:1.5px dashed rgba(99,102,241,.2);
+  display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+  animation:breathe 3s ease-in-out infinite;
+}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.06);opacity:1}}
+.pe-txt{font-size:.7rem;letter-spacing:.04em}
+.pkt-pre{font-family:var(--mono);font-size:.73rem;line-height:1.8;color:var(--ink2);white-space:pre-wrap;word-break:break-word;display:none}
+.pkt-pre.show{display:block;animation:fadeUp .4s ease}
+
+/* ── ERROR STRIP ── */
+.error-strip{
+  display:none;padding:13px 20px;
+  background:rgba(239,68,68,.06);border-top:2px solid rgba(239,68,68,.22);
+}
+.error-strip.show{display:flex;gap:10px;align-items:flex-start}
+.eico{width:26px;height:26px;background:rgba(239,68,68,.1);border-radius:7px;
+  display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--red);flex-shrink:0;margin-top:1px}
+.etit{font-size:.76rem;font-weight:700;color:var(--red);margin-bottom:2px}
+.ebody{font-size:.7rem;color:var(--ink3);line-height:1.55;font-family:var(--mono)}
+
+/* ── PROCESSING OVERLAY ── */
+.pov{
+  position:fixed;inset:0;z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(14px) saturate(120%);background:rgba(238,241,250,.55);
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.pov.show{opacity:1;pointer-events:all}
+.pmod{
+  background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.9);
+  border-radius:28px;padding:44px 52px;text-align:center;
+  box-shadow:0 24px 80px rgba(36,85,245,.18);max-width:340px;width:90%;
+  animation:bounce .4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes bounce{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.prings{position:relative;width:76px;height:76px;margin:0 auto 26px}
+.pr{position:absolute;border-radius:50%;border:2px solid transparent;animation:spin linear infinite}
+.pr1{inset:0;border-top-color:var(--blue);animation-duration:.9s}
+.pr2{inset:8px;border-right-color:var(--violet);animation-duration:1.4s;animation-direction:reverse}
+.pr3{inset:16px;border-bottom-color:var(--cyan);animation-duration:1.9s}
+.pcore{position:absolute;inset:24px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));box-shadow:0 0 18px rgba(36,85,245,.4);animation:glow 1.5s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 18px rgba(36,85,245,.4)}50%{box-shadow:0 0 36px rgba(36,85,245,.7)}}
+.ptit{font-size:1.1rem;font-weight:800;letter-spacing:-.02em;color:var(--ink);margin-bottom:6px}
+.psub{font-size:.76rem;color:var(--ink3);line-height:1.5;margin-bottom:22px}
+.psteps{display:flex;flex-direction:column;gap:7px}
+.pst{display:flex;align-items:center;gap:8px;font-size:.7rem;color:var(--ink4);padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.8);transition:all .3s}
+.pst.active{color:var(--blue);background:rgba(36,85,245,.06);border-color:rgba(36,85,245,.15)}
+.pst.done{color:var(--green)}
+.pstico{font-size:.76rem;width:18px;text-align:center}
+.pstxt{font-weight:500}
+
+/* ── FOOTER ── */
+footer{
+  position:relative;z-index:1;
+  max-width:1480px;margin:0 auto;width:100%;
+  padding:18px 36px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid rgba(99,102,241,.08);
+  font-family:var(--mono);font-size:.62rem;color:var(--ink4);
+}
+
+@media(max-width:1100px){
+  .bento-wrap{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  .cell-hero{grid-column:1/3;grid-row:1}
+  .cell-input{grid-column:1/3;grid-row:2}
+  .cell-score{grid-column:1/2;grid-row:3}
+  .cell-goal{grid-column:2/3;grid-row:3}
+  .cell-packet{grid-column:1/3;grid-row:4}
+  .cell-stage{grid-column:1/2;grid-row:5}
+  .cell-const{grid-column:2/3;grid-row:5}
+}
+@media(max-width:640px){
+  .bento-wrap{grid-template-columns:1fr;padding:16px 16px 40px}
+  .cell-input,.cell-hero,.cell-score,.cell-goal,.cell-packet,.cell-stage,.cell-const{grid-column:1;grid-row:auto}
+  .nav-in{padding:0 16px}
+  footer{padding:16px 16px 24px;flex-direction:column;gap:8px;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div class="scene">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 12% 0%,rgba(99,102,241,.1),transparent 60%),radial-gradient(ellipse 60% 70% at 88% 100%,rgba(6,182,212,.09),transparent 60%),linear-gradient(135deg,#edf0ff 0%,#f0f8ff 50%,#fdf0ff 100%)"></div>
+  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="orb o4"></div>
+  <div class="grid-bg"></div>
+  <canvas id="pc"></canvas>
+</div>
+
+<!-- CURSOR -->
+<div class="cdot" id="cdot"></div>
+<div class="cring" id="cring"></div>
+
+<!-- OVERLAY -->
+<div class="pov" id="pov">
+  <div class="pmod">
+    <div class="prings">
+      <div class="pr pr1"></div><div class="pr pr2"></div><div class="pr pr3"></div>
+      <div class="pcore"></div>
+    </div>
+    <div class="ptit">Teleporting Session</div>
+    <div class="psub">Extracting context via Excel engine…</div>
+    <div class="psteps">
+      <div class="pst active" id="st1"><span class="pstico">📥</span><span class="pstxt">Parsing conversation</span></div>
+      <div class="pst" id="st2"><span class="pstico">⚙️</span><span class="pstxt">Running Excel engine</span></div>
+      <div class="pst" id="st3"><span class="pstico">📦</span><span class="pstxt">Building teleport packet</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-in">
+      <div class="brand">
+        <div class="brand-logo">🚀</div>
+        <span class="brand-name">SessionTeleport</span>
+        <span class="brand-tag">Quantum Context Engine</span>
+      </div>
+      <div class="nav-r">
+        <div class="nav-chip">⚡ Flask · :5000</div>
+        <div class="nav-chip">📊 Excel Engine</div>
+        <div class="nav-chip" id="dmode-chip" style="display:none">🔍 <span id="dmode-txt"></span></div>
+        <div class="sc" id="sc"><div class="sl"></div><span id="sl">Ready</span></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- BENTO GRID -->
+  <div class="bento-wrap">
+
+    <!-- INPUT CELL — col 3-4, row 1 -->
+    <div class="gc cell-input">
+      <div class="ch">
+        <div class="ch-left">
+          <div class="cicon b">✏️</div>
+          <div><div class="ct">Conversation Input</div><div class="cs">Paste any AI chat — speakers auto-detected</div></div>
+        </div>
+        <div class="char-tag" id="ctag">0 chars</div>
+      </div>
+      <div class="ta-wrap">
+        <div class="ln-col" id="lnc">
+          <div class="ln">1</div><div class="ln">2</div><div class="ln">3</div>
+          <div class="ln">4</div><div class="ln">5</div><div class="ln">6</div>
+          <div class="ln">7</div><div class="ln">8</div><div class="ln">9</div><div class="ln">10</div>
+        </div>
+        <textarea id="conv" placeholder="Paste your AI conversation here…&#10;&#10;Works with any real chat copy-paste:&#10;• Blank line between turns (ChatGPT, Claude, Gemini)&#10;• Speaker name on its own line (some platforms)&#10;• Inline You: / ChatGPT: prefixes&#10;&#10;Press Ctrl+Enter to analyze &amp; teleport." spellcheck="false"></textarea>
+      </div>
+      <div class="error-strip" id="es">
+        <div class="eico">⚠</div>
+        <div><div class="etit">Backend Unreachable</div><div class="ebody" id="eb">Flask not running on :5000. Run: python app.py</div></div>
+      </div>
+      <div class="input-foot">
+        <span class="shortcut">Ctrl</span><span class="shortcut">Enter</span>
+        <span style="font-size:.65rem;color:var(--ink4);margin-left:4px">to analyze</span>
+        <div class="spacer"></div>
+        <button class="tbtn" id="tbtn" onclick="go()">
+          <div class="bspin" id="bspin"></div>
+          <span id="blbl">Analyze &amp; Teleport</span>
+          <span id="barr" style="font-size:.95rem">→</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- HERO CELL — col 1-2, row 1 -->
+    <div class="gc cell-hero">
+      <div class="hero-tag"><div class="htd"></div>Cross-Platform AI Continuity System v2.0</div>
+      <h1 class="hero-h">Move your AI session<br><span class="g">anywhere. instantly.</span></h1>
+      <p class="hero-p">Paste any conversation, extract its full context, and generate a compact teleport packet — resume seamlessly across any model or platform.</p>
+      <div class="hero-stats">
+        <div class="hs"><div class="hs-n">∞</div><div class="hs-l">Cross-platform</div></div>
+        <div class="hs"><div class="hs-n">1-click</div><div class="hs-l">Context transfer</div></div>
+        <div class="hs"><div class="hs-n">100%</div><div class="hs-l">Context preserved</div></div>
+      </div>
+    </div>
+
+    <!-- SCORE CELL — col 1, row 2 -->
+    <div class="gc cell-score">
+      <div class="score-lbl">Quality Score</div>
+      <div class="score-big e" id="snum">—</div>
+      <div class="arc-wrap">
+        <svg width="100" height="58" viewBox="0 0 100 58" overflow="visible">
+          <defs>
+            <linearGradient id="ag" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#2455f5"/><stop offset="100%" stop-color="#7c3aed"/>
+            </linearGradient>
+          </defs>
+          <path fill="none" stroke="rgba(99,102,241,0.1)" stroke-width="8" stroke-linecap="round" d="M10 53 A40 40 0 0 1 90 53"/>
+          <path fill="none" stroke="url(#ag)" stroke-width="8" stroke-linecap="round"
+            stroke-dasharray="220" stroke-dashoffset="220" id="arc"
+            d="M10 53 A40 40 0 0 1 90 53" style="transition:stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1)"/>
+          <text x="50" y="50" text-anchor="middle" font-size="8" fill="#a0aec0" font-family="JetBrains Mono,monospace">SCORE</text>
+        </svg>
+      </div>
+      <div class="score-status" id="sbadge">Awaiting</div>
+    </div>
+
+    <!-- GOAL CELL — col 2, row 2 -->
+    <div class="gc cell-goal metric-cell">
+      <div class="ch">
+        <div class="ch-left"><div class="cicon b">🎯</div><div><div class="ct">Detected Goal</div><div class="cs">Primary session objective</div></div></div>
+      </div>
+      <div class="mc-body">
+        <div class="mc-val e" id="mg">Not analyzed yet</div>
+      </div>
+    </div>
+
+    <!-- PACKET CELL — col 3-4, rows 2-3 (tall) -->
+    <div class="gc cell-packet">
+      <div class="ch">
+        <div class="ch-left"><div class="cicon g">📦</div><div><div class="ct">Teleport Packet</div><div class="cs">Ready to paste into any AI</div></div></div>
+      </div>
+      <div class="pkt-toolbar">
+        <div class="pkt-info" id="pinfo">No packet yet</div>
+        <button class="copy-pill" id="cpbtn" onclick="copyPkt()"><span>📋</span><span id="cplbl">Copy Packet</span></button>
+      </div>
+      <div class="pkt-body">
+        <div class="pkt-empty" id="pe">
+          <div class="pe-orb">📡</div>
+          <span class="pe-txt">Packet appears after analysis</span>
+        </div>
+        <pre class="pkt-pre" id="pp"></pre>
+      </div>
+    </div>
+
+    <!-- STAGE CELL — col 1, row 3 -->
+    <div class="gc cell-stage metric-cell">
+      <div class="ch">
+        <div class="ch-left"><div class="cicon c">📍</div><div><div class="ct">Stage</div><div class="cs">Conversation phase</div></div></div>
+      </div>
+      <div class="mc-body">
+        <div class="mc-val e" id="mst">—</div>
+      </div>
+    </div>
+
+    <!-- CONSTRAINTS CELL — col 2, row 3 -->
+    <div class="gc cell-const metric-cell">
+      <div class="ch">
+        <div class="ch-left"><div class="cicon a">🔒</div><div><div class="ct">Constraints</div><div class="cs">Detected limitations</div></div></div>
+      </div>
+      <div class="mc-body">
+        <div class="mc-val e" id="mc">—</div>
+      </div>
+    </div>
+
+  </div><!-- /bento-wrap -->
+
+  <footer>
+    <span>Session Teleportation System · Excel + Flask Backend · Smart speaker detection v2</span>
+    <span>Ctrl+Enter to teleport</span>
+  </footer>
+</div>
+
+<script>
+/* CURSOR */
+const cdot=document.getElementById('cdot'),cring=document.getElementById('cring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
+document.querySelectorAll('button,textarea,a').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cring.style.transform='translate(-50%,-50%) scale(1.6)';cring.style.opacity='.55'});
+  el.addEventListener('mouseleave',()=>{cring.style.transform='translate(-50%,-50%) scale(1)';cring.style.opacity='1'});
+});
+(function ac(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;
+  cdot.style.left=mx+'px';cdot.style.top=my+'px';
+  cring.style.left=rx+'px';cring.style.top=ry+'px';
+  requestAnimationFrame(ac)})();
+
+/* PARTICLES */
+(function(){
+  const c=document.getElementById('pc'),x=c.getContext('2d');
+  let W,H,pts=[];
+  function rs(){W=c.width=window.innerWidth;H=c.height=window.innerHeight}
+  window.addEventListener('resize',rs);rs();
+  for(let i=0;i<55;i++) pts.push({x:Math.random()*1200,y:Math.random()*900,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*2+1,a:Math.random()*.45+.1,h:Math.random()<.5?220:270});
+  function draw(){
+    x.clearRect(0,0,W,H);
+    pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+      x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fillStyle=`hsla(${p.h},80%,60%,${p.a})`;x.fill()});
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+      const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<110){x.beginPath();x.moveTo(pts[i].x,pts[i].y);x.lineTo(pts[j].x,pts[j].y);
+        x.strokeStyle=`rgba(99,102,241,${(1-d/110)*.1})`;x.lineWidth=.7;x.stroke()}}
+    requestAnimationFrame(draw)}draw()})();
+
+/* LINE NUMBERS */
+const conv=document.getElementById('conv'),ctag=document.getElementById('ctag'),lnc=document.getElementById('lnc');
+conv.addEventListener('input',()=>{
+  const lines=conv.value.split('\n').length;
+  const ex=lnc.querySelectorAll('.ln').length;
+  for(let i=ex+1;i<=lines;i++){const d=document.createElement('div');d.className='ln';d.textContent=i;lnc.appendChild(d)}
+  // Remove excess line numbers when lines are deleted
+  while(lnc.querySelectorAll('.ln').length>lines){lnc.removeChild(lnc.lastChild)}
+  const ch=conv.value.length;
+  ctag.textContent=ch.toLocaleString()+' chars';
+  ctag.className='char-tag'+(ch>0?' on':'');
+});
+conv.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter')go()});
+
+/* STATUS */
+const sc=document.getElementById('sc'),sl=document.getElementById('sl');
+function setSt(s){sc.className='sc';if(s==='proc'){sc.classList.add('proc');sl.textContent='Processing…'}else if(s==='err'){sc.classList.add('err');sl.textContent='Error'}else if(s==='done'){sl.textContent='Complete ✓'}else{sl.textContent='Ready'}}
+
+/* STEPS */
+let stmr;
+function startSteps(){
+  ['st1','st2','st3'].forEach((id,i)=>document.getElementById(id).className='pst'+(i===0?' active':''));
+  let i=0;
+  stmr=setInterval(()=>{
+    document.getElementById(['st1','st2','st3'][i]).className='pst done';
+    i++;if(i<3)document.getElementById(['st1','st2','st3'][i]).className='pst active';
+    if(i>=3)clearInterval(stmr);
+  },900);
+}
+function stopSteps(){clearInterval(stmr);['st1','st2','st3'].forEach(id=>document.getElementById(id).className='pst done')}
+
+/* ANIMATE VALUE */
+function aval(el,v,e){el.classList.remove('upd','e');void el.offsetWidth;el.textContent=v;el.classList.add('upd');if(e)el.classList.add('e')}
+
+/* ARC */
+function setArc(p){document.getElementById('arc').style.strokeDashoffset=220-(220*p/100)}
+
+/* MAIN */
+async function go(){
+  const raw=conv.value.trim();
+  if(!raw){showErr('No conversation pasted.');return}
+  document.getElementById('es').classList.remove('show');
+  document.getElementById('tbtn').disabled=true;
+  document.getElementById('bspin').style.display='block';
+  document.getElementById('barr').style.display='none';
+  document.getElementById('blbl').textContent='Teleporting…';
+  document.getElementById('pov').classList.add('show');
+  setSt('proc');startSteps();
+
+  try{
+    const res=await axios.post('/process',{rawConversation:raw});
+    const d=res.data;
+    stopSteps();await new Promise(r=>setTimeout(r,400));
+    document.getElementById('pov').classList.remove('show');
+
+    // Show speaker detection mode
+    if(d.detectionMode){
+      const chip=document.getElementById('dmode-chip');
+      const txt=document.getElementById('dmode-txt');
+      chip.style.display='flex';
+      const modeLabels={'alternating':'Auto-detected','label-prefix':'Label mode','block-alternating':'Block mode'};
+      txt.textContent=modeLabels[d.detectionMode]||d.detectionMode;
+    }
+
+    let sc2=d.metrics?.qualityScore,pct=0,sd='—';
+    if(typeof sc2==='number'){pct=sc2<=1?Math.round(sc2*100):Math.round(sc2);sd=pct+'%'}
+
+    const snum=document.getElementById('snum');
+    snum.classList.remove('e');aval(snum,sd,false);
+    setTimeout(()=>setArc(pct),100);
+
+    const badge=document.getElementById('sbadge');
+    const st=d.metrics?.teleportStatus??'Unknown';
+    badge.textContent=st;
+    // Fix: align badge color to actual label (High=green, Medium=amber, Low=red)
+    const isHigh=st==='High', isMed=st==='Medium';
+    badge.style.background=isHigh?'rgba(16,185,129,.1)':isMed?'rgba(245,158,11,.1)':'rgba(239,68,68,.08)';
+    badge.style.color=isHigh?'var(--green)':isMed?'var(--amber)':'var(--red)';
+    badge.style.borderColor=isHigh?'rgba(16,185,129,.2)':isMed?'rgba(245,158,11,.2)':'rgba(239,68,68,.2)';
+
+    // Render metric values — convert " | " separator to readable newlines
+    function fmtVal(v){ return (v&&v!=='Not specified'&&v!=='No pending tasks detected'&&v!=='No constraints detected') ? v.replace(/ \| /g, '\n──\n') : null; }
+    aval(document.getElementById('mg'),fmtVal(d.goal)||'Not specified',!fmtVal(d.goal));
+    aval(document.getElementById('mst'),fmtVal(d.stage)||'Not specified',!fmtVal(d.stage));
+    aval(document.getElementById('mc'),fmtVal(d.constraints)||'None detected',!fmtVal(d.constraints));
+
+    const pkt=d.teleportPacket||'';
+    if(pkt){
+      document.getElementById('pe').style.display='none';
+      const pp=document.getElementById('pp');
+      pp.textContent=pkt;pp.classList.add('show');
+      document.getElementById('pinfo').textContent=pkt.split('\n').length+' lines · ready to copy';
+    }
+    setSt('done');
+  }catch(err){
+    stopSteps();document.getElementById('pov').classList.remove('show');
+    const msg=err?.response?.data?.error||err?.message||'Unknown error';
+    showErr('Processing failed: <b>'+msg+'</b><br><small style="opacity:.7">Check the PowerShell window for details.</small>');
+    setSt('err');console.error('Teleport error:',err);
+  }
+  document.getElementById('tbtn').disabled=false;
+  document.getElementById('bspin').style.display='none';
+  document.getElementById('barr').style.display='inline';
+  document.getElementById('blbl').textContent='Analyze & Teleport';
+}
+
+function showErr(m){document.getElementById('eb').innerHTML=m;document.getElementById('es').classList.add('show')}
+
+function copyPkt(){
+  const txt=document.getElementById('pp').textContent;if(!txt)return;
+  navigator.clipboard.writeText(txt).then(()=>{
+    const b=document.getElementById('cpbtn'),l=document.getElementById('cplbl');
+    b.classList.add('copied');l.textContent='Copied! ✓';
+    setTimeout(()=>{b.classList.remove('copied');l.textContent='Copy Packet'},2000);
+  }).catch(()=>{
+    // Fallback for non-secure contexts
+    const t=document.createElement('textarea');t.value=txt;t.style.position='fixed';t.style.opacity='0';
+    document.body.appendChild(t);t.focus();t.select();
+    try{document.execCommand('copy');}catch(e){console.warn('Copy failed',e);}
+    document.body.removeChild(t);
+    const l=document.getElementById('cplbl');l.textContent='Copied! ✓';
+    setTimeout(()=>{l.textContent='Copy Packet'},2000);
+  });
+}
+</script>
+</body>
+</html>
